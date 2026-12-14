@@ -1,83 +1,27 @@
-import pages from "./books/kuroneko-kissa/kuroneko-kissa.js";
-const get = (id) => document.getElementById(id);
-const picture = get('picture');
-const spread = get('spread');
-const sceneTitle = get('sceneTitle');
-const story = get('story');
-const cover = { text: story.textContent.replace('。今夜', '。\n今夜'), image: picture.getAttribute('src'), alt: picture.alt };
-// Shared grid tracks follow the tallest passage at the current font size and width.
-for (const scene of pages) {
-  const measure = document.createElement('p');
-  measure.className = 'storyMeasure';
-  measure.setAttribute('aria-hidden', 'true');
-  measure.textContent = scene.text;
-  get('storyArea').append(measure);
+const get=id=>document.getElementById(id), picture=get('picture'), spread=get('spread'), area=get('imageArea'), audio=get('audio'), next=get('next'), back=get('back'), secret=get('secret');
+let book=null,page=-1,opener,answers=[],step=0,timer,sound=false, touchStart, imageToken=0;
+const el=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt)n.textContent=txt;return n};
+for(const b of books){const card=el('article','book-card'),button=el('button');button.type='button';button.dataset.slug=b.slug;let cover;if(b.external){cover=el('div','external-cover','☃');cover.setAttribute('aria-hidden','true')}else{cover=el('img','book-cover');cover.src=b.image;cover.alt='';cover.loading='lazy'}const label=el('span','book-label',b.title);if(b.external)label.append(el('span','external-note','既存の作品サイトで読む'));button.append(cover,label);button.onclick=()=>b.external?window.open(b.url,'_blank','noopener,noreferrer'):openBook(b,button);card.append(button,el('p','book-intro',b.intro));get('bookList').append(card)}
+function stopSound(){clearTimeout(timer);audio.pause();if(audio.readyState)audio.currentTime=0}
+function setSound(on){sound=on;get('sound').textContent='おと：'+(on?'オン':'オフ');get('sound').setAttribute('aria-pressed',String(on));if(!on)stopSound()}
+get('sound').onclick=()=>setSound(!sound);setSound(false);
+function setMotion(on){document.body.classList.toggle('motion',on);get('motion').textContent=on?'アニメーションを止める':'アニメーションを再生';get('motion').setAttribute('aria-pressed',String(on))}setMotion(!matchMedia('(prefers-reduced-motion: reduce)').matches);get('motion').onclick=()=>setMotion(!document.body.classList.contains('motion'));
+function whisper(on){get('whisper').hidden=!on;secret.setAttribute('aria-expanded',String(on))}secret.onclick=()=>whisper(get('whisper').hidden);
+function measures(){const stack=get('storyArea');stack.querySelectorAll('.measure').forEach(n=>n.remove());const all=books.filter(b=>!b.external&&!b.choice).flatMap(b=>b.pages.map(p=>({...p,bookSlug:b.slug})));if(book.choice){all.push(...book.pages,...book.endings.map(e=>({title:e[0],text:e[1]+'\n\n明日への小さな一歩\n'+book.chapters[2].options.reduce((a,b)=>a.length>b.length?a:b)})))}for(const s of all){const n=el('div','measure');n.setAttribute('aria-hidden','true');if(s.bookSlug)n.dataset.measureBook=s.bookSlug;n.append(el('h2','',s.title),el('p','',s.text));stack.append(n)}}
+function openBook(b,button){book=b;opener=button;page=-1;answers=[];setSound(false);measures();show(0)}
+function setPicture(src,alt){const token=++imageToken;picture.alt=alt;const probe=new Image();const update=()=>{if(token!==imageToken)return;area.style.setProperty('--ratio',probe.naturalWidth/probe.naturalHeight||1.5);picture.src=src};probe.onload=update;probe.onerror=()=>{if(token===imageToken){picture.src=src;area.style.setProperty('--ratio',1.5)}};probe.src=src;if(probe.complete&&probe.naturalWidth)update()}
+function fx(effects=[]){get('ghostEffect').replaceChildren(...effects.map(([kind,x,y,w],i)=>{const n=el('i',kind);n.style.setProperty('--x',x+'%');n.style.setProperty('--y',y+'%');if(w)n.style.setProperty('--w',w+'%');n.style.setProperty('--delay',(-i*1.1)+'s');return n}))}
+function show(index){if(!book||index< -1||index>book.pages.length||(!book.choice&&index===book.pages.length))return;stopSound();step=0;page=index;let shelf=page===-1;get('shelf').hidden=!shelf;for(const n of [spread,get('home'),get('navigation'),get('motion')])n.hidden=shelf;get('sound').hidden=shelf||book.slug!=='pokko';whisper(false);secret.hidden=shelf||book.slug!=='kuroneko-kissa'||page!==1;get('options').replaceChildren();if(shelf){setSound(false);opener?.focus({preventScroll:true});window.scrollTo(0,0);return}
+ let scene=book.pages[page];if(book.choice&&page===book.pages.length){const scores=[0,0,0];answers.forEach(i=>scores[i]++);const max=Math.max(...scores),type=scores[answers[1]]===max?answers[1]:scores.indexOf(max);const ending=book.endings[type];scene={title:ending[0],text:ending[1]+'\n\n明日への小さな一歩\n'+book.chapters[2].options[answers[2]]+'。',image:book.image,alt:'月夜の森と黒猫'}}
+ spread.dataset.book=book.slug;spread.dataset.page=String(page);get('readingBook').textContent=book.title;get('sceneTitle').textContent=scene.title||'';get('story').textContent=scene.text;get('hint').textContent=scene.hint||'';setPicture(scene.image,scene.alt);fx(scene.effects);if(scene.sound){audio.src=scene.sound;audio.load()}if(book.slug==='pokko'){picture.setAttribute('role','button');picture.tabIndex=0;picture.setAttribute('aria-label',scene.alt+'。えをタップ')}else{picture.removeAttribute('role');picture.removeAttribute('tabindex');picture.removeAttribute('aria-label')}
+ back.disabled=false;next.hidden=false;next.disabled=false;const last=book.choice?page===book.pages.length:page===book.pages.length-1;
+ get('progress').textContent=book.coverPage?(page===0?'表紙':`${page} / ${book.pages.length-1}`):book.choice?(page===0?'表紙':last?'おしまい':`${page} / 3`):`${page+1} / ${book.pages.length}`;
+ back.textContent=page===0?'本棚へ':'前のページ';next.textContent=last?'もう一度読む':((book.coverPage||book.choice)&&page===0?'絵本をひらく':'次のページ');if(book.choice&&scene.options){next.disabled=true;scene.options.forEach((v,i)=>{const b=el('button','',v);b.type='button';b.onclick=()=>{answers[page-1]=i;answers=answers.slice(0,page);show(page+1)};get('options').append(b)})}
+ spread.classList.remove('enter');void spread.offsetWidth;spread.classList.add('enter');window.scrollTo(0,0);
 }
-const back = get('back');
-const next = get('next');
-let page = -1;
-const motion = get('motion');
-function setMotion(enabled) {
-  document.body.classList.toggle('motion', enabled);
-  motion.textContent = enabled ? 'アニメーションを止める' : 'アニメーションを再生';
-}
-setMotion(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-motion.addEventListener('click', () => setMotion(!document.body.classList.contains('motion')));
-
-function show(index) {
-  if (index < -1 || index >= pages.length || index === page) return;
-  page = index;
-  spread.dataset.page = String(page);
-  get('shelf').hidden = page !== -1;
-  const onCover = page === -1;
-  motion.hidden = onCover;
-  const scene = onCover ? cover : pages[page];
-  spread.classList.toggle('cover', onCover);
-  get('secret').hidden = page !== 1;
-  get('whisper').hidden = true;
-  picture.src = scene.image;
-  picture.alt = scene.alt;
-  get('coverTitle').hidden = !onCover;
-  sceneTitle.hidden = onCover;
-  sceneTitle.textContent = scene.title ?? '';
-  story.textContent = scene.text;
-  get('start').hidden = !onCover;
-  get('home').hidden = onCover;
-  get('navigation').hidden = onCover;
-  get('progress').textContent = onCover ? '' : `${page + 1} / ${pages.length}`;
-  next.textContent = page === pages.length - 1 ? 'もう一度読む' : '次のページ';
-  spread.classList.remove('enter');
-  void spread.offsetWidth;
-  spread.classList.add('enter');
-  if (onCover) get('start').focus();
-  else sceneTitle.focus({ preventScroll: true });
-  window.scrollTo(0, 0);
-}
-
-get('start').addEventListener('click', () => show(0));
-get('home').addEventListener('click', () => show(-1));
-back.addEventListener('click', () => show(page - 1));
-next.addEventListener('click', () => show(page === pages.length - 1 ? 0 : page + 1));
-
-document.addEventListener('keydown', (event) => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-  if (event.key === 'ArrowLeft') show(page - 1);
-  if (event.key === 'ArrowRight') show(page + 1);
-});
-
-let touchStart;
-picture.addEventListener('touchstart', (event) => {
-  const touch = event.touches[0];
-  touchStart = event.touches.length === 1 ? [touch.clientX, touch.clientY] : null;
-}, { passive: true });
-picture.addEventListener('touchend', (event) => {
-  if (!touchStart) return;
-  const touch = event.changedTouches[0];
-  const dx = touch.clientX - touchStart[0];
-  const dy = touch.clientY - touchStart[1];
-  touchStart = null;
-  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) show(page + (dx < 0 ? 1 : -1));
-}, { passive: true });
-picture.addEventListener('touchcancel', () => { touchStart = null; });
-
-get('secret').addEventListener('click', () => { get('whisper').hidden = false; });
+function advance(){if(!book||page<0||next.disabled)return;if(book.choice?page===book.pages.length:page===book.pages.length-1){answers=[];show(0)}else show(page+1)}
+get('home').onclick=()=>show(-1);back.onclick=()=>show(page-1);next.onclick=advance;
+function tap(){if(!book||page<0||book.slug!=='pokko')return;const s=book.pages[page];if(page===4){step=(step+1)%s.variants.length;setPicture(s.variants[step],['耳が両方見えるぽっこ','片方の耳を隠したぽっこ','両方の耳を隠したぽっこ'][step]);if(!step)return}if(page===3){setPicture(s.variants[1],s.alt);clearTimeout(timer);timer=setTimeout(()=>{if(book.slug==='pokko'&&page===3)setPicture(s.variants[0],s.alt)},450)}if(page===1||page===2){area.classList.remove('spark');void area.offsetWidth;area.classList.add('spark')}if(sound){audio.pause();if(audio.readyState)audio.currentTime=0;audio.play().catch(()=>get('hint').textContent='音が鳴らないときはブラウザで開いてね')}}
+picture.onclick=tap;picture.onkeydown=e=>{if(book?.slug==='pokko'&&['Enter',' '].includes(e.key)){e.preventDefault();tap()}};
+document.addEventListener('keydown',e=>{if(page<0||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;if(e.key==='ArrowLeft'){e.preventDefault();show(page-1)}if(e.key==='ArrowRight'){e.preventDefault();advance()}if(e.key==='Escape')show(-1)});
+picture.addEventListener('touchstart',e=>{const t=e.touches[0];touchStart=e.touches.length===1?[t.clientX,t.clientY]:null},{passive:true});picture.addEventListener('touchend',e=>{if(!touchStart)return;const t=e.changedTouches[0],dx=t.clientX-touchStart[0],dy=t.clientY-touchStart[1];touchStart=null;if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.5){if(dx<0)advance();else show(page-1)}},{passive:true});picture.addEventListener('touchcancel',()=>touchStart=null);

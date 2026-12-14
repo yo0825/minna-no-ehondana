@@ -1,20 +1,9 @@
-# こどもとおとなの絵本棚
-ZIPを展開し、docs、counter、このREADMEをリポジトリ直下に置きます。
-GitHubの Settings → Pages → Deploy from a branch で main と /docs を選んで保存します。
-ローカル確認はリポジトリ直下で python3 -m http.server 8000 --directory docs を実行し、http://localhost:8000 を開きます。
+# こどもとおとなの絵本棚（統合版）
 
-## 絵本の編集
-docs/books/ の下に作品ごとのフォルダを置きます。kuroneko-kissa は『黒猫喫茶、夜の灯り』です。
-kuroneko-kissa.js の配列に全4場面の見出し・本文・代替テキスト・画像パスが順番に並びます。同じフォルダの cover.webp が表紙、page-01.webp〜page-04.webp が挿絵です。
-本棚と表紙の紹介は docs/index.html、ページ送りは docs/reader.js で管理します。
+`docs/` を既存の公開用ディレクトリに反映してください。GitHub Pages なら main /docs を設定します。収録作品は元の3冊と「猫おばけと夜の冒険」の4冊。猫おばけの本文は語句を変更せず改行位置を調整しました。公開先の権限・公開状態は確認できていません。
 
-## 全読者で共有する集計
-GitHub Pagesに加えてCloudflare Workersの設定が必要です。
-1. CloudflareアカウントとNode.jsを用意し、counter/wrangler.jsonc の SITE_ORIGIN を公開元に変更します。例 https://yo0825.github.io （リポジトリ名・末尾のスラッシュは含めません）。
-2. counter フォルダで npx wrangler login、npx wrangler deploy を実行します。初回は必要に応じて workers.dev サブドメインを設定します。SQLite Durable Objectが集計を保存します。
-3. 表示されたWorkerのHTTPS URLを docs/config.js の counterURL に設定してGitHubに反映します。空欄の間は集計欄が非表示になります。
-
-アクセスはタブのセッション単位。同じタブで更新しても重複しません。いいねとしおりはこの作品に対するブラウザ単位の登録数です。もう一度押すと解除できます。ブラウザのお気に入りとは別で、端末をまたぐ同期はありません。匿名のランダムIDで集計し、ブラウザデータの削除や自動アクセスの影響は受けます。
-
-## 店主のひみつ（制作者用）
-2ページ目で黒猫をそっとタップすると、店主からのひと言が現れます。
+- 3:2の共通画像枠、画像の切り取りなし。
+- ページ送り、戻る、キーボード・スワイプ、動き軽減。
+- 既存の黒猫の隠し要素と各作品の演出を維持。
+- 元のカウンター用 Worker と設定は同梱。`docs/config.js` に実際のカウンターURLを設定しない限り集計は非表示。既存データを移行する場合は同じバックエンドを利用してください。
+- 単体HTML版は集計機能なし。
